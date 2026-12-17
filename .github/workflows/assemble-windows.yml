@@ -1,0 +1,32 @@
+name: Assemble Windows release
+on:
+  workflow_dispatch:
+    inputs:
+      receipt:
+        description: 'Paste the single line from publish.json for the release draft'
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: draft-windows
+  cancel-in-progress: false
+jobs:
+  assemble:
+    if: github.ref == 'refs/heads/main' && github.repository == 'namelesssyf/dead-quiet-releases'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Fetch the two packaging scripts at the dispatch commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for file in assemble.py stage.py; do
+            gh api "repos/$GITHUB_REPOSITORY/contents/.github/$file?ref=$GITHUB_SHA" -H 'Accept: application/vnd.github.raw+json' > "$file"
+          done
+      - name: Verify and attach the full Windows ZIP to the existing draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RECEIPT: ${{ inputs.receipt }}
+        run: python3 -I stage.py
